@@ -1,8 +1,4 @@
-{pkgs, ...}: let
-  # Same build the system module installs; referenced directly so the
-  # unit can never end up pointing at a different handy than the one on PATH.
-  handy = pkgs.callPackage ../../pkgs/handy {};
-in {
+{pkgs, ...}: {
   # The package itself lives in nixos/handy.nix rather than home.packages: it
   # ships ggml libs whose filenames collide with the whisper-cpp in
   # home/dev/whisper-cpp.nix, and the home profile would shadow the system one
@@ -19,7 +15,7 @@ in {
     };
 
     Service = {
-      ExecStart = "${handy}/bin/handy --start-hidden";
+      ExecStart = "${pkgs.handy}/bin/handy --start-hidden";
       Restart = "on-failure";
       RestartSec = 5;
     };
