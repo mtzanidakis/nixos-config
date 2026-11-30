@@ -206,5 +206,22 @@
         ];
       };
     };
+
+    # `nix run .#verify-claude-code`, which `make update` runs: checks the
+    # claude-code input against Anthropic's signed release manifest.
+    apps = nixpkgs.lib.genAttrs ["x86_64-linux" "aarch64-linux"] (system: let
+      pkgs = nixpkgs.legacyPackages.${system};
+    in {
+      verify-claude-code = {
+        type = "app";
+        meta.description = "Check the claude-code input against Anthropic's signed release manifest";
+        # nix itself comes from the host's PATH, to match its daemon.
+        program = nixpkgs.lib.getExe (pkgs.writeShellApplication {
+          name = "verify-claude-code";
+          runtimeInputs = with pkgs; [coreutils curl diffutils findutils gawk git gnupg jq];
+          text = builtins.readFile ./scripts/verify-claude-code.sh;
+        });
+      };
+    });
   };
 }

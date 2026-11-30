@@ -42,6 +42,14 @@ ls-updates: update build diff
 .PHONY: update
 update:
 	NIX_CONFIG="access-tokens = github.com=$$(gh auth token)" nix flake update $(INPUTS)
+	nix run .#verify-claude-code -- --host "$$(hostname)"
+
+# check the claude-code input of every host that installs it against
+# Anthropic's signed release manifest and flag packaging changes since HEAD
+# (BASE=<rev> to compare with another commit); `update` checks only this host
+.PHONY: verify-claude-code
+verify-claude-code:
+	nix run .#verify-claude-code -- $(BASE)
 
 .PHONY: upgrade
 upgrade: update deploy
