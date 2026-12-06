@@ -1,0 +1,18 @@
+diff --git a/crates/weavon-lua/build.rs b/crates/weavon-lua/build.rs
+index f12e9c6..9f95777 100644
+--- a/crates/weavon-lua/build.rs
++++ b/crates/weavon-lua/build.rs
+@@ -151,6 +151,13 @@ fn main() -> std::io::Result<()> {
+         build.file(lpeg.join(name));
+     }
+     optimize_for_size(&mut build);
++    // `mlua` refers to symbols of this library that this crate does not use,
++    // such as `luaL_openlibs`. A linker that reads each archive one time (GNU
++    // ld) reads the rlib of this crate before the rlib of `mlua`, so it must
++    // keep all of the library.
++    build
++        .link_lib_modifier("+whole-archive")
++        .link_lib_modifier("-bundle");
+     build.compile("weavonlua54");
+     Ok(())
+ }

@@ -4,6 +4,7 @@
     ../../home/core
     ../../home/desktop
     ../../home/desktop/handy.nix
+    ../../home/desktop/weavon.nix
     ../../home/dev
     ../../home/dev/claude-work.nix
     ../../home/dev/mongodb-compass.nix
