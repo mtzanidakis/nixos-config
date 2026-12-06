@@ -6,7 +6,13 @@
   installShellFiles,
   bashInteractive,
   curl,
+  coreutils,
+  diffutils,
+  gnused,
   gitMinimal,
+  perl,
+  python3,
+  util-linux,
   versionCheckHook,
   nix-update-script,
 }:
@@ -38,32 +44,50 @@ rustPlatform.buildRustPackage (finalAttrs: {
   ];
   cargoTestFlags = [ "--package=weavon-cli" ];
 
+  # The tests name programs by their FHS paths.
+  postPatch = ''
+    substituteInPlace crates/weavon-harness/src/exec.rs \
+      --replace-fail /usr/bin/perl ${lib.getExe perl} \
+      --replace-fail /bin/kill ${lib.getExe' coreutils "kill"} \
+      --replace-fail /usr/bin:/bin:/usr/sbin:/sbin ${
+        lib.makeBinPath [
+          coreutils
+          gnused
+        ]
+      }
+    # These two conformance cases write a filter that starts with
+    # #!/usr/bin/env, and a change to a case makes its stored result stale.
+    sed -i spec/baseline.json \
+      -e '/filter-python-changes-the-document#cmd/d' \
+      -e '/filter-sees-metadata-and-shifted-headings#cmd/d'
+    substituteInPlace crates/weavon-cli/tests/pdf.rs \
+      --replace-fail /usr/bin/script ${lib.getExe' util-linux "script"} \
+      --replace-fail /usr/bin ${coreutils}/bin \
+      --replace-fail /bin/cat ${lib.getExe' coreutils "cat"} \
+      --replace-fail 'cmp "$WEAVON' '${lib.getExe' diffutils "cmp"} "$WEAVON'
+    substituteInPlace crates/weavon-cli/tests/wasm_filter.rs \
+      --replace-fail :/usr/bin:/bin :${coreutils}/bin
+    substituteInPlace crates/weavon-cli/tests/wave5_workflows.rs \
+      --replace-fail /usr/bin:/bin ${
+        lib.makeBinPath [
+          coreutils
+          gitMinimal
+        ]
+      }
+  '';
+
   nativeCheckInputs = [
     # The completion test needs compgen, which the bash of stdenv lacks.
     bashInteractive
     curl
     gitMinimal
+    # The conformance harness reads the file trees of its cases with it.
+    python3
   ];
 
   checkFlags = map (name: "--skip=${name}") [
-    # The conformance harness starts each case through /usr/bin/perl with a
-    # fixed FHS PATH.
-    "each_unit_of_the_baseline_passes"
-    # These write scripts that call /bin/cat.
-    "pdf_can_write_to_piped_stdout"
-    "pdf_engines_get_template_variables_and_metadata"
-    "pdf_json_filter_gets_the_intermediate_writer"
-    "pdf_lua_filter_gets_the_writer_format_and_template"
-    "pdf_uses_the_selected_writer_and_engine"
-    "sandbox_pdf_runs_the_engine_and_stages_a_local_image"
-    # Looks for git in /usr/bin:/bin.
-    "git_setup_preserves_symlinked_hooks_and_diff_overrides"
-    # Runs /usr/bin/script.
-    "pdf_without_an_output_option_refuses_a_terminal"
     # Compiles a filter for wasm32-unknown-unknown.
     "a_rust_reactor_filter_runs_in_the_interpreter"
-    # Runs a fake wasmtime script with an empty PATH.
-    "the_wasmtime_fallback_has_hard_limits_and_a_clean_environment"
   ];
 
   postInstall = lib.optionalString (stdenv.buildPlatform.canExecute stdenv.hostPlatform) ''
