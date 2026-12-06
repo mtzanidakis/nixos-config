@@ -30,9 +30,9 @@ rustPlatform.buildRustPackage (finalAttrs: {
   cargoHash = "sha256-lvONh55pTw+OzQfVe085GqAz0eTr84T2sgBuTWyNKMY=";
 
   patches = [
-    # GNU ld drops the Lua objects that only mlua refers to, because the rlib
-    # that carries them comes before the rlib of mlua on the link line. The
-    # upstream binaries avoid this with rust-lld or fat LTO.
+    # GNU ld drops the Lua objects that only mlua-sys refers to, so the link
+    # fails without rust-lld or fat LTO. This is the build.rs part of upstream
+    # commit e23ac0f530f8cf2a49b1b8f8016d376f1fc47a79; drop it after 0.2.0.
     ./link-all-of-lua.patch
   ];
 
