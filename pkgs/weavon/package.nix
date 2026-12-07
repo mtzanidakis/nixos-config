@@ -18,23 +18,16 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "weavon";
-  version = "0.2.0";
+  version = "0.3.0";
 
   src = fetchFromGitHub {
     owner = "weavon";
     repo = "weavon";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-jTxaqgPyaiYkakSb1GhGvc6udOFX1/eWVace8c5G2us=";
+    hash = "sha256-u85HLj2OW/8UQ6SCLf61hRyjKT+DjydY9QOpjscFoHM=";
   };
 
-  cargoHash = "sha256-lvONh55pTw+OzQfVe085GqAz0eTr84T2sgBuTWyNKMY=";
-
-  patches = [
-    # GNU ld drops the Lua objects that only mlua-sys refers to, so the link
-    # fails without rust-lld or fat LTO. This is the build.rs part of upstream
-    # commit e23ac0f530f8cf2a49b1b8f8016d376f1fc47a79; drop it after 0.2.0.
-    ./link-all-of-lua.patch
-  ];
+  cargoHash = "sha256-5o5wz2CvsUJfD9YpZr/SMnOguC1pWZLurVfABo9nTEk=";
 
   nativeBuildInputs = [ installShellFiles ];
 
@@ -44,43 +37,39 @@ rustPlatform.buildRustPackage (finalAttrs: {
   ];
   cargoTestFlags = [ "--package=weavon-cli" ];
 
-  # The tests name programs by their FHS paths.
+  # Some tests name perl and their PATH by FHS paths.
   postPatch = ''
     substituteInPlace crates/weavon-harness/src/exec.rs \
       --replace-fail /usr/bin/perl ${lib.getExe perl} \
-      --replace-fail /bin/kill ${lib.getExe' coreutils "kill"} \
-      --replace-fail /usr/bin:/bin:/usr/sbin:/sbin ${
+      --replace-fail '"/usr/bin:/bin:/usr/sbin:/sbin"' '"${
         lib.makeBinPath [
           coreutils
           gnused
         ]
-      }
+      }"'
     # These two conformance cases write a filter that starts with
     # #!/usr/bin/env, and a change to a case makes its stored result stale.
     sed -i spec/baseline.json \
       -e '/filter-python-changes-the-document#cmd/d' \
       -e '/filter-sees-metadata-and-shifted-headings#cmd/d'
-    substituteInPlace crates/weavon-cli/tests/pdf.rs \
-      --replace-fail /usr/bin/script ${lib.getExe' util-linux "script"} \
-      --replace-fail /usr/bin ${coreutils}/bin \
-      --replace-fail /bin/cat ${lib.getExe' coreutils "cat"} \
-      --replace-fail 'cmp "$WEAVON' '${lib.getExe' diffutils "cmp"} "$WEAVON'
-    substituteInPlace crates/weavon-cli/tests/wasm_filter.rs \
-      --replace-fail :/usr/bin:/bin :${coreutils}/bin
-    substituteInPlace crates/weavon-cli/tests/wave5_workflows.rs \
-      --replace-fail /usr/bin:/bin ${
+    substituteInPlace crates/weavon-cli/tests/cli_ergonomics_regressions.rs \
+      --replace-fail /usr/bin:/bin:/opt/homebrew/bin ${
         lib.makeBinPath [
           coreutils
           gitMinimal
         ]
       }
+    substituteInPlace crates/weavon-cli/tests/wasm_filter.rs \
+      --replace-fail :/usr/bin:/bin :${coreutils}/bin
   '';
 
   nativeCheckInputs = [
     # The completion test needs compgen, which the bash of stdenv lacks.
     bashInteractive
     curl
+    diffutils
     gitMinimal
+    util-linux
     # The conformance harness reads the file trees of its cases with it.
     python3
   ];
