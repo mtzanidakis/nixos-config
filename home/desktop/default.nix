@@ -1,8 +1,4 @@
-{
-  config,
-  pkgs,
-  ...
-}: {
+{pkgs, ...}: {
   imports = [
     ./alacritty.nix
     ./games.nix
@@ -16,17 +12,4 @@
   home.packages = with pkgs; [
     wl-clipboard
   ];
-
-  home.file.pw-pa-conf = {
-    text = ''
-      pulse.properties = {
-          server.address = [
-              "unix:native"
-              "unix:/tmp/pulseaudio.socket"
-          ]
-      }
-    '';
-
-    target = "${config.xdg.configHome}/pipewire/pipewire-pulse.conf.d/socket.conf";
-  };
 }
