@@ -7,6 +7,7 @@
     ../../home/desktop/moonfin.nix
     ../../home/desktop/weavon.nix
     ../../home/dev
+    ../../home/dev/cf.nix
     ../../home/dev/claude-work.nix
     ../../home/dev/mongodb-compass.nix
     ../../home/dev/opencode-desktop.nix
