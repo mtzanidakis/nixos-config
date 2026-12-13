@@ -9,6 +9,7 @@
     ../../home/dev
     ../../home/dev/cf.nix
     ../../home/dev/claude-work.nix
+    ../../home/dev/hcloud.nix
     ../../home/dev/mongodb-compass.nix
     ../../home/dev/opencode-desktop.nix
     ../../home/dev/t3code.nix
