@@ -101,6 +101,27 @@
         ];
       };
 
+      kana = nixpkgs.lib.nixosSystem {
+        system = "aarch64-linux";
+        modules = [
+          ./hosts/kana/configuration.nix
+          claude-code-overlay
+          catppuccin.nixosModules.catppuccin
+          home-manager.nixosModules.home-manager
+          {
+            home-manager = {
+              useGlobalPkgs = true;
+              useUserPackages = true;
+              extraSpecialArgs = {inherit inputs;};
+              users.manolis.imports = [
+                ./hosts/kana/home.nix
+                catppuccin.homeModules.catppuccin
+              ];
+            };
+          }
+        ];
+      };
+
       kiki = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         modules = [
