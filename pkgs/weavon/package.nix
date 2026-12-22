@@ -6,28 +6,25 @@
   installShellFiles,
   bashInteractive,
   curl,
-  coreutils,
-  diffutils,
-  gnused,
   gitMinimal,
   perl,
   python3,
-  util-linux,
+  rustc,
   versionCheckHook,
   nix-update-script,
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "weavon";
-  version = "0.3.0";
+  version = "0.3.2";
 
   src = fetchFromGitHub {
     owner = "weavon";
     repo = "weavon";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-u85HLj2OW/8UQ6SCLf61hRyjKT+DjydY9QOpjscFoHM=";
+    hash = "sha256-cuIw0bOMxrKeVCtTofP2co7o8T6DXD0bmcl1qQJH+dI=";
   };
 
-  cargoHash = "sha256-5o5wz2CvsUJfD9YpZr/SMnOguC1pWZLurVfABo9nTEk=";
+  cargoHash = "sha256-O6f326+AtD8Shq3h+yzK8xBOXRJhdbJkUIkylfBxOxM=";
 
   nativeBuildInputs = [ installShellFiles ];
 
@@ -37,47 +34,25 @@ rustPlatform.buildRustPackage (finalAttrs: {
   ];
   cargoTestFlags = [ "--package=weavon-cli" ];
 
-  # Some tests name perl and their PATH by FHS paths.
-  postPatch = ''
-    substituteInPlace crates/weavon-harness/src/exec.rs \
-      --replace-fail /usr/bin/perl ${lib.getExe perl} \
-      --replace-fail '"/usr/bin:/bin:/usr/sbin:/sbin"' '"${
-        lib.makeBinPath [
-          coreutils
-          gnused
-        ]
-      }"'
-    # These two conformance cases write a filter that starts with
-    # #!/usr/bin/env, and a change to a case makes its stored result stale.
-    sed -i spec/baseline.json \
-      -e '/filter-python-changes-the-document#cmd/d' \
-      -e '/filter-sees-metadata-and-shifted-headings#cmd/d'
-    substituteInPlace crates/weavon-cli/tests/cli_ergonomics_regressions.rs \
-      --replace-fail /usr/bin:/bin:/opt/homebrew/bin ${
-        lib.makeBinPath [
-          coreutils
-          gitMinimal
-        ]
-      }
-    substituteInPlace crates/weavon-cli/tests/wasm_filter.rs \
-      --replace-fail :/usr/bin:/bin :${coreutils}/bin
-  '';
-
   nativeCheckInputs = [
     # The completion test needs compgen, which the bash of stdenv lacks.
     bashInteractive
     curl
-    diffutils
     gitMinimal
-    util-linux
-    # The conformance harness reads the file trees of its cases with it.
+    perl
     python3
+    # rustc links the WebAssembly filter of a test with it.
+    rustc.llvmPackages.lld
   ];
 
-  checkFlags = map (name: "--skip=${name}") [
-    # Compiles a filter for wasm32-unknown-unknown.
-    "a_rust_reactor_filter_runs_in_the_interpreter"
-  ];
+  # The conformance harness runs each case through the sh of the PATH with
+  # LC_ALL=en_US.UTF-8. Bash warns on stderr that the sandbox lacks this
+  # locale, which fails every case. /bin/sh does not.
+  preCheck = ''
+    mkdir "$TMPDIR/sh"
+    ln -s /bin/sh "$TMPDIR/sh/sh"
+    export PATH="$TMPDIR/sh:$PATH"
+  '';
 
   postInstall = lib.optionalString (stdenv.buildPlatform.canExecute stdenv.hostPlatform) ''
     installShellCompletion --cmd weavon \
