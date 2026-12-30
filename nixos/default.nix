@@ -5,7 +5,6 @@
 }: {
   imports = [
     ./localization.nix
-    ./nixpkgs-fixes.nix
     ./users.nix
     ./vim.nix
   ];
