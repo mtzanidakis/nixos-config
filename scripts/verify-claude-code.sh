@@ -5,12 +5,12 @@
 #
 #  1. Every download in the claude-code derivation of each host that installs
 #     it is an Anthropic release URL, and its pinned hash equals the checksum in
-#     that release's manifest.json, whose GPG signature must come from the
-#     key pinned below.
+#     that release's manifest.zst.json (the one for the compressed binaries),
+#     whose GPG signature must come from the key pinned below.
 #  2. The input's .nix files are diffed against the revision locked in the
-#     base commit (default HEAD). Changes beyond the version and hash lines
-#     are printed and fail the check, because an installPhase can do
-#     anything.
+#     base commit (default HEAD). Any change is printed and fails the check,
+#     because an installPhase can do anything. A routine bump touches only
+#     release.json, whose version and hashes the first check covers.
 #
 # Usage: verify-claude-code [--host NAME] [BASE_REV]  (run from the repo root)
 #   --host NAME  check only that host's build, and skip with success if it
@@ -60,21 +60,21 @@ curl -fsSL "$key_url" -o "$work/key.asc" || fail "cannot download $key_url"
 gpg --quiet --import "$work/key.asc" 2>/dev/null
 
 # Downloads and verifies a release's manifest once, to
-# $work/<version>/manifest.json. Not for $(...): fail must exit this shell.
+# $work/<version>/manifest.zst.json. Not for $(...): fail must exit this shell.
 manifest() {
   local version=$1 dir="$work/$1"
-  if [[ ! -f $dir/manifest.json ]]; then
+  if [[ ! -f $dir/manifest.zst.json ]]; then
     mkdir -p "$dir"
-    curl -fsSL "$releases/$version/manifest.json" -o "$dir/manifest.json" \
+    curl -fsSL "$releases/$version/manifest.zst.json" -o "$dir/manifest.zst.json" \
       || fail "cannot download the $version manifest"
-    curl -fsSL "$releases/$version/manifest.json.sig" -o "$dir/manifest.json.sig" \
+    curl -fsSL "$releases/$version/manifest.zst.json.sig" -o "$dir/manifest.zst.json.sig" \
       || fail "cannot download the $version manifest signature"
     # VALIDSIG's last field is the primary key's fingerprint; gpg only
     # prints it for a good signature.
-    gpg --status-fd 1 --verify "$dir/manifest.json.sig" "$dir/manifest.json" 2>/dev/null \
+    gpg --status-fd 1 --verify "$dir/manifest.zst.json.sig" "$dir/manifest.zst.json" 2>/dev/null \
       | awk -v f="$fingerprint" '$2 == "VALIDSIG" && $NF == f { ok = 1 } END { exit !ok }' \
       || fail "the $version manifest is not signed by $fingerprint"
-    [[ $(jq -r .version "$dir/manifest.json") == "$version" ]] \
+    [[ $(jq -r .version "$dir/manifest.zst.json") == "$version" ]] \
       || fail "the $version manifest names a different version"
     ok "manifest $version: signature by $fingerprint"
   fi
@@ -131,17 +131,17 @@ for drv in "${drvs[@]}"; do
     platform=
     while read -r url; do
       case $url in
-        "$releases/$version/"*/claude | "$bucket/$version/"*/claude) ;;
+        "$releases/$version/"*/claude.zst | "$bucket/$version/"*/claude.zst) ;;
         *) fail "$system: $name fetches $url, which is not an Anthropic $version release" ;;
       esac
-      p=${url%/claude}
+      p=${url%/claude.zst}
       p=${p##*/}
       [[ -z $platform || $platform == "$p" ]] || fail "$system: $name mixes platforms $platform and $p"
       platform=$p
     done < <(jq -r '.urls[]' <<<"$fod")
 
     manifest "$version"
-    want=$(jq -r --arg p "$platform" '.platforms[$p].checksum // empty' "$work/$version/manifest.json")
+    want=$(jq -r --arg p "$platform" '.platforms[$p].checksum // empty' "$work/$version/manifest.zst.json")
     [[ -n $want ]] || fail "$system: the $version manifest has no $platform build"
     [[ $hex == "$want" ]] || fail "$system: $name ($platform) is pinned to $hex, the manifest says $want"
     ok "$system: claude-code $version, $platform binary matches the signed manifest"
@@ -173,15 +173,11 @@ nix_tree "$(fetch_locked "$old_node")" "$work/old"
 nix_tree "$(fetch_locked "$new_node")" "$work/new"
 
 compare="https://github.com/$(jq -r '.owner + "/" + .repo' <<<"$new_node")/compare/$old_rev...$new_rev"
-# A routine bump only touches the version and the per-platform hash lines.
-if diff -ruN \
-  -I '^ *version = "[^"]*";$' \
-  -I '^ *"[a-z0-9-]*" = "[0-9a-z]\{52\}";$' \
-  "$work/old" "$work/new" >/dev/null; then
-  ok "packaging: ${old_rev:0:8} -> ${new_rev:0:8} only bumps the version and hashes"
+if diff -ruN "$work/old" "$work/new" >/dev/null; then
+  ok "packaging: ${old_rev:0:8} -> ${new_rev:0:8} changes no .nix files"
   exit 0
 fi
 
 (cd "$work" && diff -ruN old new) || true
 printf '\n%s\n' "$compare"
-fail "packaging: ${old_rev:0:8} -> ${new_rev:0:8} changes more than the version and hashes; review the diff above, then deploy by hand if it is fine"
+fail "packaging: ${old_rev:0:8} -> ${new_rev:0:8} changes the .nix files; review the diff above, then deploy by hand if it is fine"
